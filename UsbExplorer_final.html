@@ -1,0 +1,94 @@
+<section style="font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.85;color:#333;padding:0 2px;font-size:16px;letter-spacing:.2px;">
+
+<p style="margin:0 0 20px;">插上设备没反应，想重启端口却先被管理员权限拦一下。打开描述符，满屏 0x 开头的十六进制，翻半天找不到哪个字段对应问题。做 USB 调试的人，大概都经历过这种时刻。</p>
+
+<p style="margin:0 0 20px;">UsbTreeView 是很多人在这类场景里的老熟人。它基于微软 USBView 示例发展而来，到 2026 年 10 月已经更新到 V4.8.0。最近我把一个叫 USB Explorer 的工具放进工作流，它用 C++17 和 MFC 重写，对标 UsbTreeView 4.4.2 的核心诊断流程。单文件 exe，Windows 10 或 11 x64 直接跑，不用装 .NET。</p>
+
+<p style="margin:0 0 20px;">我把 README 和源码都翻了一遍，有 4 处特别想单独说说。</p>
+
+<img src="img/01_main_tree.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="设备树与属性面板">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 1 设备树按主机控制器、集线器、端口展开，右侧显示选中节点属性</p>
+
+<img src="img/02_search_filter.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="查找框过滤设备">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 2 查找框输入 Realtek 后直接定位到匹配节点，状态栏显示 1 项</p>
+
+<h2 style="font-size:19px;font-weight:700;color:#111;border-bottom:1px solid #eaeaea;padding-bottom:8px;margin:32px 0 18px;">01 普通用户启动，端口重启不用重开工具</h2>
+
+<p style="margin:0 0 20px;">多数 USB 工具的常规做法是，查看设备用普通权限，一旦要重启端口，再把整个程序以管理员身份启动一遍。UsbTreeView 的工具菜单在无管理员权限时也会失效，它的更新记录里专门修过这个问题。</p>
+
+<p style="margin:0 0 20px;">USB Explorer 把这件事拆开了。主程序保持普通用户权限启动，平时查看、刷新、导出都不受影响。点到端口重启时，程序会拉起一个隐藏的管理员子进程，系统弹出 UAC 确认，你点一下同意，操作继续，主窗口始终在原位。</p>
+
+<img src="img/03_device_operations_menu.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="设备右键操作菜单">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 3 右键菜单按设备能力给出禁用、重启设备和重启 USB 端口等操作</p>
+
+<p style="margin:0 0 20px;">状态反馈也做了区分。请求发出后端口先显示黄色，设备断开或重新枚举时变红，原设备确认重新连接后才转绿。失败或等待超时会保留红色并给出对应状态。取消授权会明确提示未发送请求，端口在请求前发生变化也会拦下来，免得对着已经换掉的设备下手。</p>
+
+<p style="margin:0 0 20px;">我自己的感受是，省下那次重开工具，往往就是省下重新找设备的 30 秒。UsbTreeView 的端口重启、安全移除、设备重启同样可用，权限也由 Windows 决定。差别在于 USB Explorer 把提权做成一次性的按需动作。</p>
+
+<h2 style="font-size:19px;font-weight:700;color:#111;border-bottom:1px solid #eaeaea;padding-bottom:8px;margin:32px 0 18px;">02 触摸屏能滑，文字能复制</h2>
+
+<p style="margin:0 0 20px;">二合一笔记本和大屏触控设备上，这一点体感很强。树和属性列表都开了单指平移，带惯性，手指一划就能滚到下面的节点。长按约 550 毫秒会弹出菜单，不用凑近找那个小小的右键。</p>
+
+<p style="margin:0 0 20px;">描述符面板更实用。快速滑动是滚动，按住稍久进入选字，选中单词或字符后可以拖到边缘继续滚。以前要把一段 HID 报告描述发到群里，得先截图再让人认，现在选中就能复制。</p>
+
+<p style="margin:0 0 20px;">属性行给了 4 种复制粒度，整行、字段名、字段值、全部属性。设备树支持复制选中分支文本，导出报告也能直接存成文本或 XML。UsbTreeView 从 V3.5 起支持把整个树视图截图复制到剪贴板，走的是截图路线。USB Explorer 这边给的是可直接粘贴的文本。</p>
+
+<img src="img/04_property_copy_menu.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="属性行复制菜单">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 4 属性行右键提供复制选中行、字段、值和全部内容的选项</p>
+
+<h2 style="font-size:19px;font-weight:700;color:#111;border-bottom:1px solid #eaeaea;padding-bottom:8px;margin:32px 0 18px;">03 描述符按功能拆开看</h2>
+
+<p style="margin:0 0 20px;">设备树里选中物理设备，或者选中对应的 Windows 功能子节点，切到「USB 描述符」页。这里按 HID、UAC、UVC、WinUSB 分开呈现，能看到采集到的接口、备用设置、端点和类专用记录。</p>
+
+<img src="img/05_descriptor_decode.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="描述符原始值与解析">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 5 描述符字段先给十六进制原值，括号内标注规范含义，下方附原始字节和 ASCII</p>
+
+<p style="margin:0 0 20px;">每个数值字段先给原始十六进制，括号里补上规范含义、单位或十进制值。每段解析下面紧跟这段的原始字节和 ASCII。HID 集合还能看 Windows 解析出来的报告能力。</p>
+
+<img src="img/06_descriptor_dropdown.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="描述符下拉列表">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 6 下拉框按设备描述符、Windows 连接信息、配置、字符串与功能描述符分类</p>
+
+<p style="margin:0 0 20px;">WinUSB 条目分 3 块，采集到的接口、可用的 Microsoft OS 平台记录、Windows 绑定依据。已有 XML 报告可以用保存下来的配置字节生成对应功能条目，离线分析比较方便。</p>
+
+<img src="img/07_function_descriptor_categories.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="按功能分类的描述符">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 7 复合设备的下拉项按 UVC 功能描述符、BOS 和 Microsoft OS 描述符分开列出</p>
+
+<p style="margin:0 0 20px;">控制位也展开了。<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">USB_NODE_CONNECTION_INFORMATION_EX_V2 (Windows)</code> 条目会把端口协议和 SuperSpeed 标志摊开。UAC1/UAC2、UVC、HID 报告主项、USB 配置、端点、集线器和 BOS 的已知位字段，同时显示原值、位位置和含义。</p>
+
+<p style="margin:0 0 20px;">UsbTreeView 也解码大量描述符，V3.2 之后逐步加入 Audio 2.0、UVC 1.5 H.264、更多 HID 信息，并提供 hexdump。USB Explorer 的侧重点在分类，HID、UAC、UVC、WinUSB 各归各的入口，解析段落下面挂原始字节，查找时少跳几层。</p>
+
+<h2 style="font-size:19px;font-weight:700;color:#111;border-bottom:1px solid #eaeaea;padding-bottom:8px;margin:32px 0 18px;">04 USB 设备链，把层级画成图</h2>
+
+<p style="margin:0 0 20px;">树视图擅长表达父子关系，碰到复合设备就吃力。一个音频设备下面可能挂着配置、功能、多个单元和端点，光看树节点很难看出它们之间的信号走向。</p>
+
+<p style="margin:0 0 20px;">「USB 设备链」把这些关系摊成一张图。节点覆盖设备、配置、功能、终端、单元、流、端点和接口，连线区分层级、来源和流。图支持缩放、平移、滚动，鼠标或手指点选节点后，下方「类请求」和「描述符」两个子页给出该节点的类请求说明和对应描述符。</p>
+
+<img src="img/08_device_chain.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="USB 设备链视图">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 8 复合设备展开为设备、配置、接口、视频流、端点和处理单元的连线图，右侧同步显示类请求</p>
+
+<p style="margin:0 0 20px;">UAC、UVC 这类设备的请求说明会按版本展开，对排查控制传输很有帮助。UsbTreeView 的树视图能看到子设备和盘符、COM 号，设备链这张图是 USB Explorer 自己的视图。</p>
+
+<h2 style="font-size:19px;font-weight:700;color:#111;border-bottom:1px solid #eaeaea;padding-bottom:8px;margin:32px 0 18px;">上手速查</h2>
+
+<p style="margin:0 0 12px;">把常用动作记下来，上手会快很多。</p>
+
+<ul style="margin:0 0 20px;padding-left:22px;">
+<li style="margin-bottom:8px;">运行，解压后直接执行 <code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">UsbExplorer.exe</code>，普通用户身份即可。</li>
+<li style="margin-bottom:8px;">刷新，按 <code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">F5</code> 刷新本机。</li>
+<li style="margin-bottom:8px;">查找，支持设备名、实例 ID、VID/PID、序列号、COM 号和盘符。</li>
+<li style="margin-bottom:8px;">设备操作，右键菜单按 Windows 报告的能力给出重启、启用、禁用、安全移除和端口重启。</li>
+<li style="margin-bottom:8px;">导出，全树或选中分支存成文本或 XML，XML 可离线打开。</li>
+<li style="margin-bottom:8px;">命令行，<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">--xml report.xml</code>、<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">--text report.txt</code>、<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">/R:report.txt</code>、<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">--open report.xml</code>。</li>
+<li style="margin-bottom:8px;">退出码，<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">0</code> 成功，<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">1</code> 错误，<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">2</code> 参数错误，<code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">3</code> 已保存报告但没有读到根集线器端口。</li>
+</ul>
+
+<img src="img/09_action_export_menu.png" style="display:block;width:100%;max-width:900px;margin:14px auto 6px;border:1px solid #e6e6e6;border-radius:6px;" alt="操作菜单中的导出与刷新">
+<p style="margin:0 0 22px;text-align:center;color:#888;font-size:13px;">图 9 操作下拉菜单提供打开文件、保存报告、导出 XML、保存文本和刷新</p>
+
+<h2 style="font-size:19px;font-weight:700;color:#111;border-bottom:1px solid #eaeaea;padding-bottom:8px;margin:32px 0 18px;">边界说在前面</h2>
+
+<p style="margin:0 0 20px;">它实现了 UsbTreeView 4.4.2 的核心工作流，UsbTreeView 原版的 INI/XML 格式、移除失败时的进程句柄扫描、外观定制和部分专用描述符解析不在这一版里。能读到哪些描述符、速率细节和设备操作，取决于 Windows 版本、设备和驱动。</p>
+
+<p style="margin:0 0 20px;">想要更快定位设备、更顺手地复制字段、把复合设备的结构看清楚，这套工具值得一试。把 <code style="background:#f6f8fa;padding:2px 5px;border-radius:3px;font-size:14px;">UsbExplorer.exe</code> 放到常用目录，下次插上设备先扫一眼设备链。</p>
+
+</section>
